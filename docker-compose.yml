@@ -5,15 +5,15 @@ services:
     build: .
     container_name: it-ticketing
     ports:
-      - "3000:3000"
+      - "3001:3001"
     volumes:
       - ./data:/app/data
     environment:
       - JWT_SECRET=change-this-in-production
-      - PORT=3000
+      - PORT=3001
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/health"]
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3001/health"]
       interval: 30s
       timeout: 10s
       retries: 3
