@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - IT Ticketing</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen">
+  <nav class="bg-white shadow-sm border-b">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center gap-4">
+        <span class="text-xl font-bold text-blue-700">🎫 IT Ticketing</span>
+        <a href="/tickets/new" class="bg-blue-600 text-white px-3 py-1.5 rounded hover:bg-blue-700 text-sm">+ Buat Tiket</a>
+      </div>
+      <div class="text-sm text-gray-600">
+        <%= user.name %> (<span class="text-blue-600"><%= user.role %></span>)
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-6xl mx-auto p-4">
+    <h1 class="text-2xl font-bold mb-4">Tiket</h1>
+    
+    <div class="mb-4 flex gap-2">
+      <a href="/" class="px-3 py-1 rounded <%= statusFilter==='all' ? 'bg-blue-600 text-white' : 'bg-white border' %>">Semua</a>
+      <a href="/?status=open" class="px-3 py-1 rounded <%= statusFilter==='open' ? 'bg-blue-600 text-white' : 'bg-white border' %>">Open</a>
+      <a href="/?status=in-progress" class="px-3 py-1 rounded <%= statusFilter==='in-progress' ? 'bg-blue-600 text-white' : 'bg-white border' %>">In Progress</a>
+      <a href="/?status=resolved" class="px-3 py-1 rounded <%= statusFilter==='resolved' ? 'bg-blue-600 text-white' : 'bg-white border' %>">Resolved</a>
+      <a href="/?status=closed" class="px-3 py-1 rounded <%= statusFilter==='closed' ? 'bg-blue-600 text-white' : 'bg-white border' %>">Closed</a>
+    </div>
+
+    <% if (tickets.length === 0) { %>
+      <div class="bg-white p-8 rounded shadow text-center text-gray-500">Belum ada tiket.</div>
+    <% } else { %>
+      <div class="bg-white rounded shadow overflow-x-auto">
+        <table class="min-w-full">
+          <thead class="bg-gray-50 text-left text-xs text-gray-500 uppercase">
+            <tr>
+              <th class="px-4 py-3">ID</th>
+              <th class="px-4 py-3">Judul</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3">Prioritas</th>
+              <th class="px-4 py-3">Pemohon</th>
+              <th class="px-4 py-3">Dibuat</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y">
+            <% tickets.forEach(function(t) { %>
+              <tr class="hover:bg-gray-50">
+                <td class="px-4 py-3 text-sm font-mono"><%= t.id.slice(0,8) %></td>
+                <td class="px-4 py-3"><a href="/tickets/<%= t.id %>/view" class="text-blue-600 hover:underline"><%= t.title %></a></td>
+                <td class="px-4 py-3">
+                  <span class="px-2 py-0.5 text-xs rounded
+                    <%= t.status === 'open' ? 'bg-green-100 text-green-800' :
+                        t.status === 'in-progress' ? 'bg-blue-100 text-blue-800' :
+                        t.status === 'resolved' ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-800' %>">
+                    <%= t.status %>
+                  </span>
+                </td>
+                <td class="px-4 py-3">
+                  <span class="px-2 py-0.5 text-xs rounded
+                    <%= t.priority === 'high' ? 'bg-red-100 text-red-800' :
+                        t.priority === 'medium' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800' %>">
+                    <%= t.priority %>
+                  </span>
+                </td>
+                <td class="px-4 py-3 text-sm"><%= t.requester_name %></td>
+                <td class="px-4 py-3 text-sm text-gray-500"><%= t.created_at %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </main>
+</body>
+</html>
