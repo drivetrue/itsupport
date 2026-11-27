@@ -25,7 +25,9 @@
     <div class="mb-4 flex gap-2">
       <a href="/" class="px-3 py-1 rounded <%= statusFilter==='all' ? 'bg-blue-600 text-white' : 'bg-white border' %>">Semua</a>
       <a href="/?status=open" class="px-3 py-1 rounded <%= statusFilter==='open' ? 'bg-blue-600 text-white' : 'bg-white border' %>">Open</a>
+      <a href="/?status=assigned" class="px-3 py-1 rounded <%= statusFilter==='assigned' ? 'bg-blue-600 text-white' : 'bg-white border' %>">Assigned</a>
       <a href="/?status=in-progress" class="px-3 py-1 rounded <%= statusFilter==='in-progress' ? 'bg-blue-600 text-white' : 'bg-white border' %>">In Progress</a>
+      <a href="/?status=pending" class="px-3 py-1 rounded <%= statusFilter==='pending' ? 'bg-blue-600 text-white' : 'bg-white border' %>">Pending</a>
       <a href="/?status=resolved" class="px-3 py-1 rounded <%= statusFilter==='resolved' ? 'bg-blue-600 text-white' : 'bg-white border' %>">Resolved</a>
       <a href="/?status=closed" class="px-3 py-1 rounded <%= statusFilter==='closed' ? 'bg-blue-600 text-white' : 'bg-white border' %>">Closed</a>
     </div>
@@ -39,6 +41,8 @@
             <tr>
               <th class="px-4 py-3">ID</th>
               <th class="px-4 py-3">Judul</th>
+              <th class="px-4 py-3">Divisi</th>
+              <th class="px-4 py-3">Kategori</th>
               <th class="px-4 py-3">Status</th>
               <th class="px-4 py-3">Prioritas</th>
               <th class="px-4 py-3">Pemohon</th>
@@ -50,11 +54,15 @@
               <tr class="hover:bg-gray-50">
                 <td class="px-4 py-3 text-sm font-mono"><%= t.id.slice(0,8) %></td>
                 <td class="px-4 py-3"><a href="/tickets/<%= t.id %>/view" class="text-blue-600 hover:underline"><%= t.title %></a></td>
+                <td class="px-4 py-3 text-sm"><%= t.division %></td>
+                <td class="px-4 py-3 text-sm"><%= t.category %></td>
                 <td class="px-4 py-3">
                   <span class="px-2 py-0.5 text-xs rounded
                     <%= t.status === 'open' ? 'bg-green-100 text-green-800' :
-                        t.status === 'in-progress' ? 'bg-blue-100 text-blue-800' :
-                        t.status === 'resolved' ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-800' %>">
+                        t.status === 'assigned' ? 'bg-blue-100 text-blue-800' :
+                        t.status === 'in-progress' ? 'bg-yellow-100 text-yellow-800' :
+                        t.status === 'pending' ? 'bg-orange-100 text-orange-800' :
+                        t.status === 'resolved' ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-800' %>">
                     <%= t.status %>
                   </span>
                 </td>

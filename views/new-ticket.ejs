@@ -19,10 +19,32 @@
 
   <main class="max-w-2xl mx-auto p-4">
     <h1 class="text-2xl font-bold mb-4">Buat Tiket Baru</h1>
-    <form action="/tickets" method="POST" class="bg-white p-6 rounded shadow">
+    <form action="/tickets/new" method="POST" class="bg-white p-6 rounded shadow">
       <div class="mb-4">
         <label class="block text-sm font-medium mb-1">Judul</label>
         <input name="title" required class="w-full border rounded px-3 py-2" placeholder="Mis. Komputer lambat saat startup">
+      </div>
+      <div class="mb-4">
+        <label class="block text-sm font-medium mb-1">Divisi</label>
+        <select name="division" required class="w-full border rounded px-3 py-2">
+          <option value="" disabled selected>Pilih Divisi</option>
+          <option value="Hardware">Hardware</option>
+          <option value="Software">Software</option>
+          <option value="Jaringan">Jaringan</option>
+          <option value="ERP/SAP">ERP/SAP</option>
+          <option value="Akun">Akun</option>
+        </select>
+      </div>
+      <div class="mb-4">
+        <label class="block text-sm font-medium mb-1">Kategori Masalah</label>
+        <select name="category" required class="w-full border rounded px-3 py-2">
+          <option value="" disabled selected>Pilih Kategori</option>
+          <option value="Hardware">Hardware</option>
+          <option value="Software">Software</option>
+          <option value="Jaringan">Jaringan</option>
+          <option value="ERP/SAP">ERP/SAP</option>
+          <option value="Akun">Akun</option>
+        </select>
       </div>
       <div class="mb-4">
         <label class="block text-sm font-medium mb-1">Deskripsi</label>

@@ -31,10 +31,16 @@ CREATE TABLE IF NOT EXISTS tickets (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
   description TEXT NOT NULL,
+  division TEXT NOT NULL,
+  category TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'open',
   priority TEXT NOT NULL DEFAULT 'medium',
   requester_id TEXT NOT NULL,
   assigned_to TEXT,
+  root_cause TEXT,
+  resolution_action TEXT,
+  first_response_at TEXT,
+  resolved_at TEXT,
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now')),
   FOREIGN KEY (requester_id) REFERENCES users(id),
@@ -150,11 +156,11 @@ app.get('/api/tickets', authMiddleware, (req, res) => {
 });
 
 app.post('/api/tickets', authMiddleware, (req, res) => {
-  const { title, description, priority } = req.body;
-  if (!title || !description) return res.status(400).json({ error: 'Judul dan deskripsi wajib' });
+  const { title, description, division, category, priority } = req.body;
+  if (!title || !description || !division || !category) return res.status(400).json({ error: 'Judul, deskripsi, divisi, dan kategori wajib' });
   const id = uuidv4();
-  db.prepare('INSERT INTO tickets (id,title,description,priority,requester_id) VALUES (?,?,?,?,?)')
-    .run(id, title, description, priority || 'medium', req.user.id);
+  db.prepare('INSERT INTO tickets (id,title,description,division,category,priority,requester_id) VALUES (?,?,?,?,?,?,?)')
+    .run(id, title, description, division, category, priority || 'medium', req.user.id);
   res.status(201).json(db.prepare('SELECT * FROM tickets WHERE id=?').get(id));
 });
 
@@ -166,10 +172,54 @@ app.get('/api/tickets/:id', authMiddleware, (req, res) => {
 });
 
 app.patch('/api/tickets/:id/status', authMiddleware, roleMiddleware('admin', 'agent'), (req, res) => {
-  const { status } = req.body;
-  if (!['open', 'in-progress', 'resolved', 'closed'].includes(status)) return res.status(400).json({ error: 'Status tidak valid' });
-  if (!db.prepare('SELECT id FROM tickets WHERE id=?').get(req.params.id)) return res.status(404).json({ error: 'Tiket tidak ditemukan' });
-  db.prepare('UPDATE tickets SET status=?, updated_at=datetime("now") WHERE id=?').run(status, req.params.id);
+  const { status, root_cause, resolution_action } = req.body;
+  const validStatuses = ['open', 'assigned', 'in-progress', 'pending', 'resolved', 'closed'];
+  if (!validStatuses.includes(status)) return res.status(400).json({ error: 'Status tidak valid' });
+
+  const ticket = db.prepare('SELECT * FROM tickets WHERE id=?').get(req.params.id);
+  if (!ticket) return res.status(404).json({ error: 'Tiket tidak ditemukan' });
+
+  // Validasi transisi status
+  const transitions = {
+    open: ['assigned'],
+    assigned: ['in-progress', 'open'],
+    'in-progress': ['pending', 'resolved', 'assigned'],
+    pending: ['in-progress', 'resolved'],
+    resolved: ['closed', 'in-progress'],
+    closed: []
+  };
+  if (!transitions[ticket.status]?.includes(status)) {
+    return res.status(400).json({ error: `Tidak bisa transisi dari ${ticket.status} ke ${status}` });
+  }
+
+  const updates = { status, updated_at: new Date().toISOString() };
+  const now = new Date().toISOString();
+
+  // First response timestamp when moving from open to assigned
+  if (ticket.status === 'open' && status === 'assigned' && !ticket.first_response_at) {
+    updates.first_response_at = now;
+  }
+
+  // Assign to current agent when taking ticket
+  if (status === 'assigned' && !ticket.assigned_to) {
+    updates.assigned_to = req.user.id;
+  }
+
+  // Resolved requires root_cause & resolution_action
+  if (status === 'resolved') {
+    if (!root_cause || !resolution_action) {
+      return res.status(400).json({ error: 'Root Cause dan Resolution Action wajib diisi saat Resolved' });
+    }
+    updates.root_cause = root_cause;
+    updates.resolution_action = resolution_action;
+    updates.resolved_at = now;
+  }
+
+  // Build dynamic update query
+  const setClause = Object.keys(updates).map(k => `${k}=?`).join(', ');
+  const values = [...Object.values(updates), req.params.id];
+  db.prepare(`UPDATE tickets SET ${setClause} WHERE id=?`).run(...values);
+
   res.json({ status });
 });
 
@@ -195,10 +245,10 @@ app.get('/', authMiddleware, (req, res) => {
 
 app.get('/tickets/new', authMiddleware, (req, res) => res.render('new-ticket', { user: req.user }));
 app.post('/tickets/new', authMiddleware, (req, res) => {
-  const { title, description, priority } = req.body;
-  if (title && description) {
-    db.prepare('INSERT INTO tickets (id,title,description,priority,requester_id) VALUES (?,?,?,?,?)')
-      .run(uuidv4(), title, description, priority || 'medium', req.user.id);
+  const { title, description, division, category, priority } = req.body;
+  if (title && description && division && category) {
+    db.prepare('INSERT INTO tickets (id,title,description,division,category,priority,requester_id) VALUES (?,?,?,?,?,?,?)')
+      .run(uuidv4(), title, description, division, category, priority || 'medium', req.user.id);
   }
   res.redirect('/');
 });
@@ -210,6 +260,69 @@ app.get('/tickets/:id/view', authMiddleware, (req, res) => {
 });
 app.post('/tickets/:id/view', authMiddleware, (req, res) => {
   if (req.body.body) db.prepare('INSERT INTO comments (id,ticket_id,user_id,body) VALUES (?,?,?,?)').run(uuidv4(), req.params.id, req.user.id, req.body.body);
+  res.redirect(`/tickets/${req.params.id}/view`);
+});
+
+// Status transition web routes
+app.post('/tickets/:id/assign', authMiddleware, roleMiddleware('admin', 'agent'), (req, res) => {
+  const ticket = db.prepare('SELECT * FROM tickets WHERE id=?').get(req.params.id);
+  if (!ticket) return res.status(404).send('Tiket tidak ditemukan');
+  if (ticket.status !== 'open') return res.status(400).send('Tiket tidak bisa di-assign');
+  const now = new Date().toISOString();
+  db.prepare('UPDATE tickets SET status=?, assigned_to=?, first_response_at=?, updated_at=? WHERE id=?')
+    .run('assigned', req.user.id, now, now, req.params.id);
+  res.redirect(`/tickets/${req.params.id}/view`);
+});
+
+app.post('/tickets/:id/start', authMiddleware, roleMiddleware('admin', 'agent'), (req, res) => {
+  const ticket = db.prepare('SELECT * FROM tickets WHERE id=?').get(req.params.id);
+  if (!ticket) return res.status(404).send('Tiket tidak ditemukan');
+  if (!['assigned', 'pending'].includes(ticket.status)) return res.status(400).send('Tiket tidak bisa dimulai');
+  db.prepare('UPDATE tickets SET status=?, updated_at=? WHERE id=?')
+    .run('in-progress', new Date().toISOString(), req.params.id);
+  res.redirect(`/tickets/${req.params.id}/view`);
+});
+
+app.post('/tickets/:id/pending', authMiddleware, roleMiddleware('admin', 'agent'), (req, res) => {
+  const ticket = db.prepare('SELECT * FROM tickets WHERE id=?').get(req.params.id);
+  if (!ticket) return res.status(404).send('Tiket tidak ditemukan');
+  if (ticket.status !== 'in-progress') return res.status(400).send('Hanya tiket In Progress yang bisa di-Pending');
+  db.prepare('UPDATE tickets SET status=?, updated_at=? WHERE id=?')
+    .run('pending', new Date().toISOString(), req.params.id);
+  res.redirect(`/tickets/${req.params.id}/view`);
+});
+
+app.post('/tickets/:id/resolve', authMiddleware, roleMiddleware('admin', 'agent'), (req, res) => {
+  const { root_cause, resolution_action } = req.body;
+  if (!root_cause || !resolution_action) return res.status(400).send('Root Cause dan Resolution Action wajib diisi');
+  const ticket = db.prepare('SELECT * FROM tickets WHERE id=?').get(req.params.id);
+  if (!ticket) return res.status(404).send('Tiket tidak ditemukan');
+  if (!['in-progress', 'pending'].includes(ticket.status)) return res.status(400).send('Hanya tiket In Progress/Pending yang bisa di-Resolve');
+  const now = new Date().toISOString();
+  db.prepare('UPDATE tickets SET status=?, root_cause=?, resolution_action=?, resolved_at=?, updated_at=? WHERE id=?')
+    .run('resolved', root_cause, resolution_action, now, now, req.params.id);
+  res.redirect(`/tickets/${req.params.id}/view`);
+});
+
+app.post('/tickets/:id/close', authMiddleware, (req, res) => {
+  const ticket = db.prepare('SELECT * FROM tickets WHERE id=?').get(req.params.id);
+  if (!ticket) return res.status(404).send('Tiket tidak ditemukan');
+  if (ticket.status !== 'resolved') return res.status(400).send('Hanya tiket Resolved yang bisa di-Close');
+  // Customer bisa close tiket sendiri, agent/admin juga bisa
+  if (req.user.role === 'customer' && ticket.requester_id !== req.user.id) {
+    return res.status(403).send('Tidak bisa menutup tiket orang lain');
+  }
+  db.prepare('UPDATE tickets SET status=?, updated_at=? WHERE id=?')
+    .run('closed', new Date().toISOString(), req.params.id);
+  res.redirect(`/tickets/${req.params.id}/view`);
+});
+
+app.post('/tickets/:id/reopen', authMiddleware, roleMiddleware('admin', 'agent'), (req, res) => {
+  const ticket = db.prepare('SELECT * FROM tickets WHERE id=?').get(req.params.id);
+  if (!ticket) return res.status(404).send('Tiket tidak ditemukan');
+  if (ticket.status !== 'resolved') return res.status(400).send('Hanya tiket Resolved yang bisa di-Reopen');
+  db.prepare('UPDATE tickets SET status=?, updated_at=? WHERE id=?')
+    .run('in-progress', new Date().toISOString(), req.params.id);
   res.redirect(`/tickets/${req.params.id}/view`);
 });
 
